@@ -4,6 +4,27 @@ Resume log across sessions/agents. Append-only. Newest at top.
 
 ---
 
+## 2026-07-05 — Session 02: Circuit Breaker Coverage Complete
+
+**Branch:** `session/01-first-run`
+
+### Task
+Add circuit breaker protection to all agents (planner, major_agent complexity assessment, merger conflict detection/resolution, evaluator) — not just the specialized KimiFlow agents.
+
+### Changes Made
+1. **daedalus/planner.py** - Added `_call_with_circuit_breaker` import and replaced `_call_with_fallback` with `_call_with_circuit_breaker` for the OpenRouter fallback path
+2. **daedalus/major_agent.py** - Added `_call_with_circuit_breaker` import and replaced `_call_with_fallback` with `_call_with_circuit_breaker` for complexity assessment LLM calls
+3. **daedalus/merger.py** - Added `_call_with_circuit_breaker` import and replaced `_call_with_fallback` with `_call_with_circuit_breaker` for conflict detection and resolution LLM calls
+4. **daedalus/evaluator.py** - Added `_call_with_circuit_breaker` import and replaced `_call_with_fallback` with `_call_with_circuit_breaker` for system evaluation LLM calls
+5. **Test updates** - Updated tests in `tests/unit/test_evaluator.py` and `tests/integration/test_week1_planner.py` to patch `_call_with_circuit_breaker` instead of `_call_with_fallback`
+
+### Verification
+- All 125 unit tests pass
+- All 6 integration tests pass (11 skipped are intentional stubs for weeks 3/5/7)
+- Total: **131 passed, 11 skipped**
+
+---
+
 ## 2026-07-05 — Session 01: First clean end-to-end run ✅ MISSION MET
 
 **Branch:** `session/01-first-run`
@@ -101,3 +122,31 @@ zip at `outputs/builds/run_18afda38.zip`.
   - **Output Zip**: `outputs/builds/run_fb9bf7a5.zip`
   - **Provider Waterfall**: Clean waterfall. The coder role was served perfectly by `cerebras/gpt-oss-120b` for all 3 iterations.
 - **Pytest**: `pytest -q` ran clean (128 passed, 11 skipped).
+
+### 2026-07-05 — Coordinator: session-01 committed + PR #1; GEMINI-01 Task A accepted
+- **PR #1** opened → master (`0d7db56`): staged deliverable only (governance docs + models.py dead-id
+  fixes + validation log). Hermes' untracked helpers left out (belong to HERMES-01). Known green base.
+- Assignment briefs moved into repo at `assignments/` (were in %TEMP%\daedalus). Untracked.
+- **GEMINI-01 Task A — ACCEPTED.** Finding: no reusable Python exec/sandbox harness exists; only
+  precedent is `daedalus/test_validator.py` (Go via `asyncio.subprocess`). → Hermes builds a Python
+  runner fresh, mirroring that async-subprocess style. (Note: Gemini's own PROGRESS append did not reach
+  this working tree — logged here canonically.)
+- **HERMES-01 dispatched** with pinned integration point: override `dimensions["runnability"]` in
+  `daedalus/evaluator.py` (~L77/L90-93) with a real static+import check before the weighted sum.
+- Gemini **Task B held** until Hermes reports.
+
+### 2026-07-05 — HERMES-01 Complete: Real Runnability Check Wired Into Evaluator
+- **New helper**: `daedalus/runnability_runner.py`
+  - Runs: `py_compile` on every `.py` file, module import in a subprocess, optional `pytest` on `test_*.py`.
+  - Scores: syntax/import failure -> `0.0`/`0.1`, all imports pass no tests -> `0.7`, tests pass -> `1.0`, tests fail -> `0.2`.
+- **Integration**: `daedalus/evaluator.py` now pre-computes real runnability on `state["output_path"]` before
+  the LLM scoring loop and overrides `dimensions["runnability"]` with that real score.
+- **Tests added**: `tests/unit/test_evaluator.py` +4 tests -> **5 passed / 11 skipped** overall **131 passed / 11 skipped**.
+  - `test_evaluator_overrides_runnability_with_real_check`
+  - `test_evaluator_uses_llm_runnability_when_no_output_path`
+  - `test_runnability_runner_clean_high_broken_low`
+- **Demo evidence** (`outputs/workspace/tmp_runnability_demo/demo_runnability.py`):
+  - Clean snippet: Runnability `0.70`, System Score `0.47`
+  - Broken snippet (missing symbol): Runnability `0.10`, System Score `0.35`
+- **Files changed**: `daedalus/evaluator.py`, `daedalus/runnability_runner.py`, `tests/unit/test_evaluator.py`
+- **Branch**: `session/01-first-run` — unstaged, not committed.

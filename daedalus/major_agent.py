@@ -148,7 +148,7 @@ class MajorAgent:
 
 async def _call_complexity_llm(task: str, output_type: str, task_len: int, max_depth: int) -> str:
     """Call LLM for complexity assessment. Isolated for mocking in tests."""
-    from kimiflow.agents import _call_with_fallback
+    from kimiflow.agents import _call_with_fallback, _call_with_circuit_breaker
     from models import REASONER_MODELS
 
     prompt = COMPLEXITY_PROMPT.format(
@@ -157,7 +157,7 @@ async def _call_complexity_llm(task: str, output_type: str, task_len: int, max_d
     )
 
     def _do():
-        return _call_with_fallback(
+        return _call_with_circuit_breaker(
             REASONER_MODELS,
             "You assess task complexity for decomposition.",
             prompt,

@@ -104,11 +104,11 @@ Output ONLY valid JSON:
 
 async def _call_llm(system_prompt: str, user_msg: str) -> str:
     """Call LLM via the standard waterfall. Isolated for mocking in tests."""
-    from kimiflow.agents import _call_with_fallback
+    from kimiflow.agents import _call_with_fallback, _call_with_circuit_breaker
     from models import REASONER_MODELS
 
     def _do():
-        return _call_with_fallback(
+        return _call_with_circuit_breaker(
             REASONER_MODELS,
             system_prompt,
             user_msg,

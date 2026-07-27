@@ -1,8 +1,12 @@
+import os
+import asyncio
 import json
+from typing import Optional, Tuple
 from rich.console import Console
 from daedalus.state import RunState
+from daedalus.runnability_runner import evaluate_runnability_sync
 from models import EVALUATOR_MODELS
-from kimiflow.agents import _call_with_fallback, _parse_json
+from kimiflow.agents import _call_with_fallback, _call_with_circuit_breaker, _parse_json
 
 console = Console()
 
@@ -42,16 +46,16 @@ You MUST respond in valid JSON format ONLY:
   }},
   "breakdown": "Explanation of the scores...",
   "weakest_agents": ["ag_1a2b"] 
-}}
-"""
+}}"""
+
 
 def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
     console.print(f"\n[bold magenta]⚖️  Evaluating System Output...[/]")
-    
+
     goal = state.get("goal", "Unknown Goal")
     preset = state.get("preset", "default")
     combined_result = state.get("combined_result", "")
-    
+
     # Simplify agent specs for context
     specs_summary = []
     for s in state.get("agent_specs", []):
@@ -67,15 +71,29 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
         agent_specs=specs_text,
         combined_result=safe_result
     )
-    
+
+    # Pre-compute real runnability on the assembled artifact before scoring
+    artifact_dir = state.get("output_path")
+    real_runnability = None
+    if artifact_dir and os.path.isdir(artifact_dir):
+        try:
+            real_runnability = evaluate_runnability_sync(artifact_dir)
+            console.print(f"  [bold grey27]Real runnability check: {real_runnability:.2f}[/]")
+        except Exception as rr_err:
+            console.print(f"  [yellow]Runnability check failed: {rr_err}[/]")
+
     max_eval_retries = 2
     for attempt in range(max_eval_retries):
         try:
-            raw_response = _call_with_fallback(EVALUATOR_MODELS, system_msg, user_msg)
+            raw_response = _call_with_circuit_breaker(EVALUATOR_MODELS, system_msg, user_msg)
             parsed = _parse_json(raw_response)
-            
+
             dimensions = parsed.get("dimensions", {})
-            
+
+            # Prefer real runtime evidence over LLM self-report for runnability
+            if real_runnability is not None:
+                dimensions["runnability"] = real_runnability
+
             # Pull weights from config based on preset, fallback to default
             eval_weights_config = config.get("evaluation_weights", {})
             weights = eval_weights_config.get(preset, eval_weights_config.get("default", {
@@ -85,7 +103,7 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
                 "runnability": 0.20,
                 "format": 0.10
             }))
-            
+
             # Calculate weighted average
             score = 0.0
             for dim, weight in weights.items():
@@ -94,30 +112,30 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
 
             breakdown = parsed.get("breakdown", "No breakdown provided.")
             weakest = parsed.get("weakest_agents", [])
-            
+
             if not isinstance(weakest, list):
                 weakest = []
-                
+
             state["system_score"] = float(score)
             state["dimensions"] = dimensions
             state["breakdown"] = breakdown
             state["weakest_agents"] = weakest
-            
+
             # Determine threshold for color coding print target
             output_type = state.get("output_type", "default")
             thresholds = config.get("thresholds", {})
             threshold = thresholds.get(output_type, thresholds.get("default", 0.82))
 
             console.print(f"  [cyan]System Score:[/] [bold {'green' if score >= threshold else 'red'}]{score:.2f}[/]")
-            
+
             console.print(f"  [cyan]Dimensions:[/] ")
             for dim, dim_score in dimensions.items():
                 console.print(f"    - {dim.capitalize()}: {dim_score} (weight: {weights.get(dim, 0.0)})")
-                
+
             console.print(f"  [cyan]Breakdown:[/] {breakdown}")
             if weakest:
                 console.print(f"  [cyan]Weakest Agents:[/] {', '.join(weakest)}")
-                
+
             return state
 
         except Exception as e:
@@ -126,8 +144,8 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
                 # Permanent failure: Use sentinel if no score exists
                 if "system_score" not in state:
                     state["system_score"] = -1.0  # sentinel: evaluation failed
-                
+
                 state["weakest_agents"] = state.get("weakest_agents", [])
                 console.print(f"  [bold red]Evaluator permanently failed. Score preserved or set to sentinel (-1.0).[/]")
-    
+
     return state

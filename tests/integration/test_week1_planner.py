@@ -15,7 +15,7 @@ class TestWeek1PlannerGate:
     ):
         """Planner returns a dict with plan, agent_specs, dep_graph."""
         mock_response = json.dumps(mock_llm_planner_response)
-        with patch("daedalus.planner._call_with_fallback", return_value=mock_response):
+        with patch("daedalus.planner._call_with_circuit_breaker", return_value=mock_response):
             with patch("infra.mongo_client.get_db", return_value=mock_db):
                 from daedalus.planner import plan_goal
                 config = {"thresholds": {"code": 0.88, "docs": 0.80, "default": 0.82},
@@ -34,7 +34,7 @@ class TestWeek1PlannerGate:
         self, mock_db, mock_redis, mock_llm_planner_response
     ):
         mock_response = json.dumps(mock_llm_planner_response)
-        with patch("daedalus.planner._call_with_fallback", return_value=mock_response):
+        with patch("daedalus.planner._call_with_circuit_breaker", return_value=mock_response):
             with patch("infra.mongo_client.get_db", return_value=mock_db):
                 from daedalus.planner import plan_goal, _validate_dag
                 config = {"thresholds": {"code": 0.88, "docs": 0.80, "default": 0.82},
@@ -49,7 +49,7 @@ class TestWeek1PlannerGate:
         self, mock_db, mock_redis, mock_llm_planner_response
     ):
         mock_response = json.dumps(mock_llm_planner_response)
-        with patch("daedalus.planner._call_with_fallback", return_value=mock_response):
+        with patch("daedalus.planner._call_with_circuit_breaker", return_value=mock_response):
             with patch("infra.mongo_client.get_db", return_value=mock_db):
                 from daedalus.planner import plan_goal
                 config = {"thresholds": {"code": 0.88, "docs": 0.80, "default": 0.82},

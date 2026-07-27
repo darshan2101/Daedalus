@@ -3,12 +3,13 @@ from typing import TypedDict, Optional
 class AgentSpec(TypedDict):
     agent_id:       str          # uuid4 short e.g. "ag_a1b2"
     task:           str          # Full task description for this agent
-    output_type:    str          # code | docs | design | research
+    output_type:    str          # code | docs | design | research | modular
     threshold:      float        # From config per output_type (planner can tighten)
     dependencies:   list[str]    # agent_ids this must wait for
     depth:          int          # 0 = major, 1+ = sub
     parent_id:      Optional[str]
     specialist:     str          # coder|reasoner|drafter|creative|fast|researcher
+    language:       str          # go | python | typescript | javascript (for modular validation)
 
 class StepResult(TypedDict, total=False):
     agent_id:       str

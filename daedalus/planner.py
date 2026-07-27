@@ -18,7 +18,8 @@ Output ONLY valid JSON:
       "output_type": "<code|docs|design|research|modular>",
       "threshold": 0.88,
       "dependencies": ["ag_xxxx"],
-      "specialist": "<coder|reasoner|drafter|creative|fast|researcher>"
+      "specialist": "<coder|reasoner|drafter|creative|fast|researcher>",
+      "language": "<go|python|typescript|javascript>"
     }
   ],
   "dep_graph": { "ag_xxxx": ["ag_yyyy"] }

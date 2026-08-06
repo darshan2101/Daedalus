@@ -83,7 +83,7 @@ Quick checklist for you
 - [x] Node runnability – implement & validator** → plug into runnability_runner.   
 - [x] Enable WB‑7 tests – fix the missing resume/repair logic.  
 - [x] Parallel agents – verify/green‑light the skipped Week‑3 tests.  
-- [ ] Planner test – run a slightly richer goal and inspect the DAG.  
+- [x] Planner test – run a slightly richer goal and inspect the DAG.  
 - [ ] Code & Security reviewer agents – design prompts, add to agent registry, place in DAG.  
 - [ ] Complex end‑to‑end run – confirm everything works together and yields a high system score.
     

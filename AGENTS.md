@@ -55,3 +55,8 @@ that aren't required to close this run.
 ## Scope guardrails
 - This repo is a **separate track from career-ops** — no graphify / apply-session / GRAPHIFY_UPDATE ceremony here.
 - Env/venv: `.venv` (Python 3.11.15) at repo root. Install: `./.venv/Scripts/python.exe -m pip install -r requirements.txt`.
+
+## Commit policy
+- **Never commit automatically.** Do not create commits, branches, or push to remote unless explicitly asked by the user.
+- All changes stay as working-tree edits until the user says "commit" / "push" / "branch".
+- This includes: no `git add`, `git commit`, `git push`, `git branch -m`, `git checkout -b`, `git stash push/pop`.

@@ -54,6 +54,20 @@ async def validate_node(impl_code: str, test_code: str = "", use_typescript: boo
         if use_typescript:
             _write_tsconfig(td)
         
+        # Install dependencies (npm install)
+        stdout, stderr, rc, err = await _run_subprocess(
+            ["npm", "install"],
+            td,
+        )
+        if rc != 0:
+            return {
+                "status": "error",
+                "score": 0.0,
+                "failures": [{"test": "npm install", "error": stderr.decode() if stderr else "npm install failed"}],
+                "coverage": -1.0,
+                "feedback": f"npm install failed: {stderr.decode() if stderr else 'unknown'}"
+            }
+        
         # 1. Type check / syntax check
         if use_typescript:
             stdout, stderr, rc, err = await _run_subprocess(
@@ -181,7 +195,13 @@ def _write_package_json(td: str) -> None:
         "devDependencies": {
             "vitest": "^1.0.0",
             "typescript": "^5.0.0",
-            "@types/node": "^20.0.0"
+            "@types/node": "^20.0.0",
+            "@types/express": "^4.17.21",
+            "@types/supertest": "^2.0.16"
+        },
+        "dependencies": {
+            "express": "^4.18.2",
+            "supertest": "^6.3.0"
         }
     }
     with open(os.path.join(td, "package.json"), "w") as f:
@@ -259,12 +279,23 @@ async def _run_subprocess(
     cwd: str,
     timeout: int = 120,
 ) -> tuple[Optional[bytes], Optional[bytes], int, Optional[str]]:
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        cwd=cwd,
-    )
+    # Use shell to find npm/node in PATH on Windows
+    import platform
+    if platform.system() == "Windows":
+        shell_cmd = " ".join(cmd)
+        proc = await asyncio.create_subprocess_shell(
+            shell_cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=cwd,
+        )
+    else:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=cwd,
+        )
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except asyncio.TimeoutError:

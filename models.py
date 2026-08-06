@@ -90,7 +90,7 @@ FAST_MODELS = [
     "google/gemma-3-12b-it:free",
     "openrouter/free",                               # last-resort auto-router
 ]
-
+    
 # ── EVALUATOR ─────────────────────────────────────────────────────────────────
 # Needs: judgment, critical analysis, scoring
 EVALUATOR_MODELS = [

@@ -1,12 +1,13 @@
 import os
 import asyncio
 import json
+import re
 from typing import Optional, Tuple
 from rich.console import Console
 from daedalus.state import RunState
 from daedalus.runnability_runner import evaluate_runnability_sync
 from models import EVALUATOR_MODELS
-from kimiflow.agents import _call_with_fallback, _call_with_circuit_breaker, _parse_json
+from kimiflow.agents import _call_with_fallback, _call_with_circuit_breaker, _parse_json as _parse_json_agent
 
 console = Console()
 
@@ -35,19 +36,64 @@ INSTRUCTIONS:
 2. Provide a brief explanation of your scoring in 'breakdown'.
 3. Identify the 'weakest_agents' by their agent_id (e.g. "ag_5b2d") based on the Agent Specifications and where the output fell short. If it's a perfect run, leave weakest_agents empty.
 
-You MUST respond in valid JSON format ONLY:
-{{
-  "dimensions": {{
-    "correctness": 0.95,
-    "completeness": 0.90,
-    "consistency": 0.85,
-    "runnability": 0.80,
-    "format": 0.95
-  }},
-  "breakdown": "Explanation of the scores...",
-  "weakest_agents": ["ag_1a2b"] 
-}}"""
+You MUST respond in valid JSON format ONLY, with the following structure (and no extra text):
+{
+  "dimensions": {
+    "correctness": {{<number between 0 and 1>}},
+    "completeness": {{<number between 0 and 1>}},
+    "consistency": {{<number between 0 and 1>}},
+    "runnability": {{<number between 0 and 1>}},
+    "format": {{<number between 0 and 1>}}
+  },
+  "breakdown": "<explanation>",
+  "weakest_agents": ["<agent_id>", ...]
+}
 
+DO NOT include any additional text, markdown, or explanation. Your entire response must be a single JSON object as described above.
+"""
+
+def _parse_evaluator_response(raw: str) -> dict:
+    """Parse evaluator response, falling back to numeric score if JSON fails."""
+    try:
+        # First, try to parse as JSON extraction (which tries to extract JSON)
+        parsed = _parse_json_agent(raw)
+        # Check if it has the expected keys for the evaluator
+        if isinstance(parsed, dict) and "dimensions" in parsed and "breakdown" in parsed and "weakest_agents" in parsed:
+            return parsed
+        else:
+            # If it doesn't have the expected keys, fall back to trying to parse as a number
+            raise ValueError("Parsed JSON does not have the expected evaluator structure")
+    except Exception:
+        # If JSON parsing fails, try to extract a number
+        cleaned = raw.strip()
+        cleaned = re.sub(r'^```[a-z]*\\n?', '', cleaned, flags=re.MULTILINE).replace('```', '').strip()
+        try:
+            score_val = float(cleaned)
+            # Return a default structure with the score in all dimensions
+            return {
+                "dimensions": {
+                    "correctness": score_val,
+                    "completeness": score_val,
+                    "consistency": score_val,
+                    "runnability": score_val,
+                    "format": score_val
+                },
+                "breakdown": "Evaluator returned a single score; assuming uniform across dimensions.",
+                "weakest_agents": []
+            }
+        except ValueError:
+            # If we can't convert to a number, return a safe default that will trigger a retry
+            return {
+                "dimensions": {
+                    "correctness": 0.0,
+                    "completeness": 0.0,
+                    "consistency": 0.0,
+                    "runnability": 0.0,
+                    "format": 0.0
+                },
+                "breakdown": "Evaluator returned unparseable response. Retrying.",
+                "weakest_agents": []
+            }
 
 def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
     console.print(f"\n[bold magenta]⚖️  Evaluating System Output...[/]")
@@ -65,12 +111,7 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
     safe_result = combined_result[:100000]
 
     system_msg = "You are a top-tier software architect grading a system's output. Output ONLY valid JSON."
-    user_msg = EVAL_PROMPT.format(
-        goal=goal,
-        preset=preset,
-        agent_specs=specs_text,
-        combined_result=safe_result
-    )
+    user_msg = EVAL_PROMPT.replace("{goal}", goal).replace("{preset}", preset).replace("{agent_specs}", specs_text).replace("{combined_result}", safe_result)
 
     # Pre-compute real runnability on the assembled artifact before scoring
     artifact_dir = state.get("output_path")
@@ -86,7 +127,7 @@ def evaluate_run(run_id: str, state: RunState, config: dict) -> RunState:
     for attempt in range(max_eval_retries):
         try:
             raw_response = _call_with_circuit_breaker(EVALUATOR_MODELS, system_msg, user_msg)
-            parsed = _parse_json(raw_response)
+            parsed = _parse_evaluator_response(raw_response)
 
             dimensions = parsed.get("dimensions", {})
 

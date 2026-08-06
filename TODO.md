@@ -79,12 +79,12 @@ What to tackle next (in order of impact)
     
     
 Quick checklist for you
-    
+   
 - [x] Node runnability – implement & validator** → plug into runnability_runner.   
-- [ ] Enable WB‑7 tests – fix the missing resume/repair logic.   
-- [ ] Parallel agents – verify/green‑light the skipped Week‑3 tests.   
-- [ ] Planner test – run a slightly richer goal and inspect the DAG.   
-- [ ] Code & Security reviewer agents – design prompts, add to agent registry, place in DAG.   
+- [x] Enable WB‑7 tests – fix the missing resume/repair logic.  
+- [ ] Parallel agents – verify/green‑light the skipped Week‑3 tests.  
+- [ ] Planner test – run a slightly richer goal and inspect the DAG.  
+- [ ] Code & Security reviewer agents – design prompts, add to agent registry, place in DAG.  
 - [ ] Complex end‑to‑end run – confirm everything works together and yields a high system score.
     
 Once those are in place, we’ll have a truly polyglot, self‑improving loop that can generate, test, review, and secure both Python and Node.js projects – ready for the more ambitious RBAC‑style
